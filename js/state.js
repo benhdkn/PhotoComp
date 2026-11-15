@@ -13,8 +13,8 @@ export const state = {
     frameAdjustments: {},     // zoom, position, rotation, brightness, contrast, saturation per cell index
     selectedFrameIndex: null,
     dragSourceIndex: null,    // cell whose photo is being dragged
-    borderWidth: 3,
-    outerBorderWidth: 5,
+    borderWidth: 2,
+    outerBorderWidth: 4,
     cornerRadius: 0,
     shadowSize: 0,
     innerShadowSize: 0,
