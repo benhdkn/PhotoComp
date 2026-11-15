@@ -1,6 +1,6 @@
 // Numeric settings: each is a slider plus a number box (`<id>-slider`, `<id>-value`) kept in sync.
 
-import { applyFrameAdjustment, updateCornerRadius, updateFrameBorders } from './comp.js';
+import { applyFrameAdjustment, updateCornerRadius, updateFrameBorders, updateMat } from './comp.js';
 import { updateInnerShadow, updateOuterShadow } from './shadows.js';
 import { state } from './state.js';
 
@@ -9,6 +9,7 @@ const GRID_SETTINGS = [
     { key: 'outerBorderWidth', id: 'outer-border', min: 0, max: 30, update: () => updateFrameBorders() },
     { key: 'borderWidth', id: 'border', min: 0, max: 30, update: () => updateFrameBorders() },
     { key: 'cornerRadius', id: 'corner', min: 0, max: 50, update: updateCornerRadius },
+    { key: 'matWidth', id: 'mat', min: 0, max: 60, update: updateMat },
     { key: 'shadowSize', id: 'shadow', min: 0, max: 30, update: updateOuterShadow },
     { key: 'innerShadowSize', id: 'inner-shadow', min: 0, max: 30, update: updateInnerShadow },
 ];
@@ -59,6 +60,13 @@ export function bindSettings() {
             state[s.key] = value;
             s.update();
         });
+    });
+
+    const matColor = document.getElementById('mat-color');
+    matColor.value = state.matColor;
+    matColor.addEventListener('input', () => {
+        state.matColor = matColor.value;
+        updateMat();
     });
 
     PHOTO_SETTINGS.forEach(s => {

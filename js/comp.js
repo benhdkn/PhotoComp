@@ -25,9 +25,13 @@ export function applyPattern(pattern) {
 
         const inner = document.createElement('div');
         inner.className = 'frame-inner';
+        // The photo shows through a window in the mat; with no mat the window fills the cell
+        const matWindow = document.createElement('div');
+        matWindow.className = 'mat-window';
         const image = document.createElement('div');
         image.className = 'frame-image';
-        inner.appendChild(image);
+        matWindow.appendChild(image);
+        inner.appendChild(matWindow);
         inner.insertAdjacentHTML('beforeend', INNER_SHADOW_HTML);
         frame.appendChild(inner);
 
@@ -92,6 +96,7 @@ export function applyPattern(pattern) {
 
     renderFrames(state.loadedImages);
     updateFrameBorders();
+    updateMat();
     renderEdgeHandles();
 
     document.getElementById('composition-label').classList.add('visible');
@@ -138,6 +143,12 @@ export function updateCornerRadius() {
     document.getElementById('composition-wrapper').style.setProperty('--corner-radius', `${state.cornerRadius}px`);
 }
 
+export function updateMat() {
+    const wrapper = document.getElementById('composition-wrapper');
+    wrapper.style.setProperty('--mat-width', `${state.matWidth}px`);
+    wrapper.style.setProperty('--mat-color', state.matColor);
+}
+
 export function renderFrames(images) {
     if (!state.currentPattern) return;
     images.forEach((src, i) => {
@@ -177,15 +188,16 @@ export function applyFrameAdjustment(i) {
         : `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
 }
 
-// Zooms the photo just enough to cover its cell (it starts out fitted inside it),
+// Zooms the photo just enough to cover its mat window (it starts out fitted inside it),
 // taking its rotation into account
 export function autoFitFrame(i) {
     const src = state.loadedImages[i];
     if (!src) return;
-    const cell = document.querySelector(`#frame-${i} .frame-inner`);
+    const cell = document.querySelector(`#frame-${i} .mat-window`);
     const img = new Image();
     img.onload = () => {
         const W = cell.clientWidth, H = cell.clientHeight;
+        if (!W || !H) return; // mat wider than the cell: no window
         const contain = Math.min(W / img.naturalWidth, H / img.naturalHeight);
         const w = img.naturalWidth * contain, h = img.naturalHeight * contain;
         // The cell's bounding box, seen from the rotated photo, must fit inside the photo

@@ -16,6 +16,8 @@ export const state = {
     borderWidth: 2,
     outerBorderWidth: 4,
     cornerRadius: 0,
+    matWidth: 0,              // mat board inside each cell, around the photo window
+    matColor: '#f3efe6',
     shadowSize: 0,
     innerShadowSize: 0,
     outerShadowSides: { top: true, right: true, bottom: true, left: true },

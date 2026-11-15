@@ -41,6 +41,7 @@ export function saveToJpg() {
     const scaledBorder = Math.round(state.borderWidth * scale);
     const scaledOuterBorder = Math.round(state.outerBorderWidth * scale);
     const scaledCorner = state.cornerRadius * scale;
+    const scaledMat = Math.round(state.matWidth * scale);
     const exportTotal = state.exportResolution + 2 * scaledOuterBorder;
 
     const imagePromises = state.loadedImages.map(src => {
@@ -84,19 +85,31 @@ export function saveToJpg() {
             // Outer shadows first, under every photo, like the preview
             areas.forEach(a => drawOuterShadow(ctx, a.x, a.y, a.w, a.h, scaledCorner, scale));
 
-            areas.forEach(({ x: innerX, y: innerY, w: innerW, h: innerH }, i) => {
+            areas.forEach(({ x: cellX, y: cellY, w: cellW, h: cellH }, i) => {
                 const img = images[i];
 
                 ctx.save();
                 ctx.beginPath();
-                ctx.roundRect(innerX, innerY, innerW, innerH, scaledCorner);
+                ctx.roundRect(cellX, cellY, cellW, cellH, scaledCorner);
                 ctx.clip();
 
-                // Opaque photo area, so neighbouring shadows never show through letterboxing
-                ctx.fillStyle = 'white';
-                ctx.fillRect(innerX, innerY, innerW, innerH);
+                // Opaque cell, so neighbouring shadows never show through: the mat, then its window
+                ctx.fillStyle = state.matColor;
+                ctx.fillRect(cellX, cellY, cellW, cellH);
 
-                if (img) {
+                const innerX = cellX + scaledMat, innerY = cellY + scaledMat;
+                const innerW = cellW - 2 * scaledMat, innerH = cellH - 2 * scaledMat;
+                const hasWindow = innerW >= 1 && innerH >= 1;
+                if (hasWindow) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.rect(innerX, innerY, innerW, innerH);
+                    ctx.clip();
+                    ctx.fillStyle = 'white';
+                    ctx.fillRect(innerX, innerY, innerW, innerH);
+                }
+
+                if (img && hasWindow) {
                     const adj = state.frameAdjustments[i] || defaultAdjustment();
 
                     // Replicate background-size: contain
@@ -128,8 +141,9 @@ export function saveToJpg() {
                         ctx.drawImage(layer, innerX, innerY);
                     }
                 }
+                if (hasWindow) ctx.restore();
 
-                drawInnerShadow(ctx, innerX, innerY, innerW, innerH, scaledCorner, scale);
+                drawInnerShadow(ctx, cellX, cellY, cellW, cellH, scaledCorner, scale);
                 ctx.restore();
             });
 
