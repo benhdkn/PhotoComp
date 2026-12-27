@@ -1,10 +1,10 @@
 // Shared app state and constants.
 
 export const RESOLUTIONS = [
-    { label: '1K', value: 1000 },
-    { label: '2K', value: 2000 },
-    { label: '3K', value: 3000 },
-    { label: '4K', value: 4000 },
+    { label: '1K', value: 1024 },
+    { label: '2K', value: 2048 },
+    { label: '3K', value: 3072 },
+    { label: '4K', value: 4096 },
 ];
 
 export const state = {
@@ -22,7 +22,7 @@ export const state = {
     innerShadowSize: 0,
     outerShadowSides: { top: true, right: true, bottom: true, left: true },
     innerShadowSides: { top: true, right: true, bottom: true, left: true },
-    exportResolution: 4000,
+    exportResolution: 4096,
 };
 
 export const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/jpg'];

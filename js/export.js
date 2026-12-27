@@ -37,12 +37,15 @@ function generateFilename() {
 export function saveToJpg() {
     document.getElementById('export-overlay').classList.add('visible');
 
-    const scale = state.exportResolution / 600;
+    // The whole image, outer border included, is exactly the chosen size, scaled from
+    // the on-screen comp (600px of cells plus the outer border on each side)
+    const exportTotal = state.exportResolution;
+    const scale = exportTotal / (600 + 2 * state.outerBorderWidth);
     const scaledBorder = Math.round(state.borderWidth * scale);
     const scaledOuterBorder = Math.round(state.outerBorderWidth * scale);
     const scaledCorner = state.cornerRadius * scale;
     const scaledMat = Math.round(state.matWidth * scale);
-    const exportTotal = state.exportResolution + 2 * scaledOuterBorder;
+    const gridSize = exportTotal - 2 * scaledOuterBorder; // the cells, inside the outer border
 
     const imagePromises = state.loadedImages.map(src => {
         if (!src) return Promise.resolve(null);
@@ -69,10 +72,10 @@ export function saveToJpg() {
             const areas = state.currentPattern.frames.map(f => {
                 const outer = getOuterSides(f);
 
-                const fx = scaledOuterBorder + f.left / 100 * state.exportResolution;
-                const fy = scaledOuterBorder + f.top / 100 * state.exportResolution;
-                const fw = f.width / 100 * state.exportResolution;
-                const fh = f.height / 100 * state.exportResolution;
+                const fx = scaledOuterBorder + f.left / 100 * gridSize;
+                const fy = scaledOuterBorder + f.top / 100 * gridSize;
+                const fw = f.width / 100 * gridSize;
+                const fh = f.height / 100 * gridSize;
 
                 const bT = outer.top    ? 0 : scaledBorder;
                 const bL = outer.left   ? 0 : scaledBorder;
