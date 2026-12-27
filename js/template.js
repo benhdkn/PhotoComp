@@ -13,13 +13,17 @@
 // gutter baked in) are accepted too: the gaps are closed on import.
 
 import { applyPattern } from './comp.js';
+import { detectCells } from './detect.js';
 import { setPressed, showMessage } from './dom.js';
+import { GRID_PATTERNS } from './patterns.js';
 import { createPatternThumb, selectCount } from './picker.js';
 import { state } from './state.js';
 
 const CANVAS = 4096;
-const MAX_CELLS = 16;
+const MAX_CELLS = 30;
 const MERGE_DISTANCE = 2; // % of the comp: cell sides closer than this are taken as the same line
+const GRID_FRACTIONS = [12, 8, 5]; // lines from an image snap to twelfths, eighths and fifths...
+const GRID_SNAP = 0.5;             // ...when within this many % of one
 
 const round = v => Math.round(v * 100) / 100;
 
@@ -93,17 +97,67 @@ function loadTemplate(json) {
     });
     closeGaps(xs);
     closeGaps(ys);
+    addTemplate(String(t.name || 'Imported template'), toFrames(xs, ys));
+}
 
-    const frames = slots.map((s, i) => ({
-        left: xs[i][0],
+// Makes a template from a finished composition image: finds its photos and the lines between them
+export function importImage() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/jpeg,image/png,image/webp';
+    input.addEventListener('change', () => {
+        const file = input.files[0];
+        if (!file) return;
+        detectCells(file)
+            .then(({ cells, lineWidth, ratio }) => {
+                if (cells.length < 2) throw new Error('only one photo found: the lines between photos need to be the border colour.');
+                if (cells.length > MAX_CELLS) throw new Error(`more than ${MAX_CELLS} photos found.`);
+
+                const xs = cells.map(c => [c.left, c.right]);
+                const ys = cells.map(c => [c.top, c.bottom]);
+                const merge = Math.max(1, lineWidth * 1.5 + 0.5);
+                closeGaps(xs, merge, true);
+                closeGaps(ys, merge, true);
+
+                // Photos fill the cells in reading order
+                const frames = toFrames(xs, ys).sort((a, b) => a.top - b.top || a.left - b.left);
+                addTemplate(file.name.replace(/\.[^.]+$/, ''), frames);
+
+                const warnings = [];
+                if (!tilesSquare(frames)) warnings.push('Some cells overlap or leave gaps: check the result.');
+                if (Math.abs(ratio - 1) > 0.03) warnings.push('The image is not square, so its layout was stretched to fit.');
+                if (warnings.length) showMessage('template-message', warnings.join(' '));
+            })
+            .catch(err => {
+                console.error('Failed to make a template from an image:', err);
+                showMessage('template-message', `No template could be made from ${file.name}: ${err.message}`);
+            });
+    });
+    input.click();
+}
+
+function toFrames(xs, ys) {
+    const frames = xs.map((x, i) => ({
+        left: x[0],
         top: ys[i][0],
-        width: round(xs[i][1] - xs[i][0]),
+        width: round(x[1] - x[0]),
         height: round(ys[i][1] - ys[i][0]),
     }));
     if (frames.some(f => f.width <= 0 || f.height <= 0)) throw new Error('some cells are too small.');
+    return frames;
+}
 
-    // Importing a file again with the same name replaces its thumbnail
-    const name = String(t.name || 'Imported template');
+// True when the cells cover the whole comp exactly once
+function tilesSquare(frames) {
+    const total = frames.reduce((sum, f) => sum + f.width * f.height, 0);
+    const overlaps = frames.some((a, i) => frames.some((b, j) => j > i
+        && Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left) > 0.05
+        && Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top) > 0.05));
+    return !overlaps && Math.abs(total - 10000) < 10;
+}
+
+// Adds a template to the list and shows it; one with the same name replaces its thumbnail
+function addTemplate(name, frames) {
     const template = { id: `template-${nextId++}`, name, frames };
     const same = imported.findIndex(p => p.name === name);
     if (same >= 0) imported[same] = template;
@@ -123,7 +177,13 @@ function renderTemplateList() {
 
 function selectTemplate(template) {
     const count = template.frames.length;
-    if (count >= 2) selectCount(count); // shows that count's presets, none of them chosen
+    // Shows that count's presets, none of them chosen (there are none above 16 photos)
+    if (GRID_PATTERNS[count]) {
+        selectCount(count);
+    } else {
+        document.querySelectorAll('.count-btn').forEach(btn => setPressed(btn, false));
+        document.getElementById('pattern-section').classList.remove('visible');
+    }
     // Work on a copy so dragging cell edges never alters the imported template
     state.currentPattern = { ...template, frames: template.frames.map(f => ({ ...f })) };
     document.querySelectorAll('#template-list .pattern-thumb').forEach(thumb => {
@@ -133,13 +193,14 @@ function selectTemplate(template) {
 }
 
 // Snaps sides that are nearly on the same line (gutters, rounding) onto one line,
-// and sides near the outside onto the comp's edge
-function closeGaps(pairs) {
+// and sides near the outside onto the comp's edge. With toGrid, lines close to a simple
+// fraction of the comp (a half, a third, a quarter...) land exactly on it.
+function closeGaps(pairs, mergeDistance = MERGE_DISTANCE, toGrid = false) {
     const values = pairs.flat().sort((a, b) => a - b);
     const lines = [];
     values.forEach(v => {
         const line = lines[lines.length - 1];
-        if (line && v - line.last < MERGE_DISTANCE) {
+        if (line && v - line.last < mergeDistance) {
             line.sum += v;
             line.n++;
             line.last = v;
@@ -148,9 +209,16 @@ function closeGaps(pairs) {
         }
     });
     const snapped = lines.map(l => {
-        if (l.first < MERGE_DISTANCE) return 0;
-        if (l.last > 100 - MERGE_DISTANCE) return 100;
-        return round(l.sum / l.n);
+        if (l.first < mergeDistance) return 0;
+        if (l.last > 100 - mergeDistance) return 100;
+        const v = l.sum / l.n;
+        if (toGrid) {
+            const nearest = GRID_FRACTIONS
+                .map(n => Math.round(v / 100 * n) * 100 / n)
+                .reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a);
+            if (Math.abs(nearest - v) < GRID_SNAP) return round(nearest);
+        }
+        return round(v);
     });
     pairs.forEach(pair => {
         for (let k = 0; k < 2; k++) {
