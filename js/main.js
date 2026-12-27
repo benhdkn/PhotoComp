@@ -2,6 +2,7 @@
 
 import { autoFitFrame, clearFrame, deselectAll } from './comp.js';
 import { setPressed } from './dom.js';
+import { catchUnexpectedErrors } from './errors.js';
 import { saveToJpg } from './export.js';
 import { onFileChange, replaceFrame } from './photos.js';
 import { selectCount } from './picker.js';
@@ -11,6 +12,7 @@ import { RESOLUTIONS, state } from './state.js';
 import { exportTemplate, importImage, importTemplate } from './template.js';
 
 function init() {
+    catchUnexpectedErrors('app-message');
     const countPicker = document.getElementById('count-picker');
     for (let n = 2; n <= 16; n++) {
         const btn = document.createElement('button');

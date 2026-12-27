@@ -1,7 +1,8 @@
 // JPEG export: redraws the comp on a canvas at the chosen resolution.
 
 import { getOuterSides } from './comp.js';
-import { showMessage } from './dom.js';
+import { setMessage } from './dom.js';
+import { reportError } from './errors.js';
 import { drawInnerShadow, drawOuterShadow } from './shadows.js';
 import { RESOLUTIONS, defaultAdjustment, state } from './state.js';
 
@@ -36,6 +37,7 @@ function generateFilename() {
 
 export function saveToJpg() {
     document.getElementById('export-overlay').classList.add('visible');
+    setMessage('export-message', []);
 
     // The whole image, outer border included, is exactly the chosen size, scaled from
     // the on-screen comp (600px of cells plus the outer border on each side)
@@ -165,8 +167,12 @@ export function saveToJpg() {
             setTimeout(() => URL.revokeObjectURL(url), 60000);
         })
         .catch(err => {
-            console.error('Export failed:', err);
-            showMessage('export-message', 'Export failed. Try a lower resolution.');
+            reportError('export-message', {
+                code: 'EXP-01',
+                message: 'Export failed. Try a lower resolution.',
+                error: err,
+                details: { canvasSize: exportTotal, photos: state.loadedImages.map(src => !!src) },
+            });
         })
         .finally(() => {
             document.getElementById('export-overlay').classList.remove('visible');

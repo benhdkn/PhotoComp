@@ -11,7 +11,12 @@ const messageTimers = {};
 // Shows a short message in a .message element (announced by screen readers), cleared after a while
 export function showMessage(id, text) {
     const el = document.getElementById(id);
-    el.textContent = text;
-    clearTimeout(messageTimers[id]);
+    setMessage(id, [document.createTextNode(text)]);
     messageTimers[id] = setTimeout(() => { el.textContent = ''; }, 8000);
+}
+
+// Puts content in a .message element until it's replaced (an empty list clears it)
+export function setMessage(id, nodes) {
+    clearTimeout(messageTimers[id]);
+    document.getElementById(id).replaceChildren(...nodes);
 }

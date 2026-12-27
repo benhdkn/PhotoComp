@@ -14,7 +14,9 @@
 
 import { applyPattern } from './comp.js';
 import { detectCells } from './detect.js';
-import { setPressed, showMessage } from './dom.js';
+import { setMessage, setPressed } from './dom.js';
+import { AppError, reportError } from './errors.js';
+import { describeFile } from './photos.js';
 import { GRID_PATTERNS } from './patterns.js';
 import { createPatternThumb, selectCount } from './picker.js';
 import { state } from './state.js';
@@ -67,11 +69,23 @@ export function importTemplate() {
     input.addEventListener('change', () => {
         const file = input.files[0];
         if (!file) return;
+        let content = null;
         file.text()
-            .then(text => loadTemplate(JSON.parse(text)))
+            .then(text => {
+                content = text;
+                loadTemplate(JSON.parse(text));
+                setMessage('template-message', []);
+            })
             .catch(err => {
-                console.error('Failed to import template:', err);
-                showMessage('template-message', `${file.name} is not a valid template: ${err.message}`);
+                const notJson = err instanceof SyntaxError;
+                reportError('template-message', {
+                    code: notJson ? 'TPL-01' : 'TPL-02',
+                    message: notJson
+                        ? `${file.name} is not a JSON file.`
+                        : `${file.name} is not a valid template: ${err.message}`,
+                    error: err,
+                    details: { file: describeFile(file), content: content && content.slice(0, 5000) },
+                });
             });
     });
     input.click();
@@ -108,10 +122,13 @@ export function importImage() {
     input.addEventListener('change', () => {
         const file = input.files[0];
         if (!file) return;
+        let found = null;
         detectCells(file)
-            .then(({ cells, lineWidth, ratio }) => {
-                if (cells.length < 2) throw new Error('only one photo found: the lines between photos need to be the border colour.');
-                if (cells.length > MAX_CELLS) throw new Error(`more than ${MAX_CELLS} photos found.`);
+            .then(result => {
+                found = result;
+                const { cells, lineWidth, ratio } = result;
+                if (cells.length < 2) throw new AppError('IMG-03', 'only one photo found: the lines between photos need to be the border colour.');
+                if (cells.length > MAX_CELLS) throw new AppError('IMG-03', `more than ${MAX_CELLS} photos found.`);
 
                 const xs = cells.map(c => [c.left, c.right]);
                 const ys = cells.map(c => [c.top, c.bottom]);
@@ -124,13 +141,25 @@ export function importImage() {
                 addTemplate(file.name.replace(/\.[^.]+$/, ''), frames);
 
                 const warnings = [];
-                if (!tilesSquare(frames)) warnings.push('Some cells overlap or leave gaps: check the result.');
-                if (Math.abs(ratio - 1) > 0.03) warnings.push('The image is not square, so its layout was stretched to fit.');
-                if (warnings.length) showMessage('template-message', warnings.join(' '));
+                if (!tilesSquare(frames)) warnings.push(['IMG-04', 'Some cells overlap or leave gaps: check the result.']);
+                if (Math.abs(ratio - 1) > 0.03) warnings.push(['IMG-05', 'The image is not square, so its layout was stretched to fit.']);
+                if (warnings.length) {
+                    reportError('template-message', {
+                        code: warnings.map(w => w[0]).join(', '),
+                        message: warnings.map(w => w[1]).join(' '),
+                        details: { file: describeFile(file), detected: found, frames },
+                    });
+                } else {
+                    setMessage('template-message', []);
+                }
             })
             .catch(err => {
-                console.error('Failed to make a template from an image:', err);
-                showMessage('template-message', `No template could be made from ${file.name}: ${err.message}`);
+                reportError('template-message', {
+                    code: err.code || 'IMG-06',
+                    message: `No template could be made from ${file.name}: ${err.message}`,
+                    error: err,
+                    details: { file: describeFile(file), detected: found },
+                });
             });
     });
     input.click();

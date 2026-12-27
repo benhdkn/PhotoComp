@@ -54,6 +54,33 @@ h1 {
 
 .message:empty { display: none; }
 
+#app-message { margin: -12px 0 24px; }
+
+/* Buttons inside an error message: copy its details, dismiss it */
+.message-btn {
+    margin: 4px 6px 0 0;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid currentColor;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.message-btn:hover { background: rgba(255, 159, 10, 0.1); }
+
+.message-details {
+    max-height: 200px;
+    overflow: auto;
+    padding: 8px;
+    background: #2c2c2e;
+    color: #f2f2f7;
+    font-size: 11px;
+    white-space: pre-wrap;
+    user-select: all;
+}
+
 /* Count picker */
 .count-picker {
     display: flex;

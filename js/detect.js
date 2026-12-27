@@ -8,12 +8,17 @@ const MAX_SIDE = 2000;       // px: larger images are scaled down first (lines s
 const COLOR_TOLERANCE = 60;  // summed RGB difference still counted as the line colour (JPEG noise)
 const MIN_CELL = 0.03;       // fraction of the image side: smaller patches are specks, not photos
 
+import { AppError } from './errors.js';
+
 // Returns the cells as { left, top, right, bottom } in % of the area the photos cover
 // (outer border left out), the typical line width in %, and the image's width / height ratio
 export async function detectCells(file) {
-    const bitmap = await createImageBitmap(file);
+    const bitmap = await createImageBitmap(file).catch(err => {
+        throw new AppError('IMG-01', 'the image could not be read.', { reason: String(err) });
+    });
     const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
     const w = Math.round(bitmap.width * scale), h = Math.round(bitmap.height * scale);
+    const image = { width: bitmap.width, height: bitmap.height, analysedAt: [w, h] };
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
@@ -22,18 +27,21 @@ export async function detectCells(file) {
     bitmap.close();
     const data = ctx.getImageData(0, 0, w, h).data;
 
-    const bg = borderColor(data, w, h);
+    const bg = borderColor(data, w, h, image);
     const isLine = new Uint8Array(w * h);
     for (let p = 0, i = 0; p < w * h; p++, i += 4) {
         const diff = Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]);
         isLine[p] = diff < COLOR_TOLERANCE ? 1 : 0;
     }
 
-    let boxes = findPatches(isLine, w, h)
+    const patches = findPatches(isLine, w, h);
+    let boxes = patches
         .filter(b => b.right - b.left >= MIN_CELL * w && b.bottom - b.top >= MIN_CELL * h);
     // A patch inside a photo (cut off by a line-coloured area of the photo) is part of that photo
     boxes = boxes.filter(b => !boxes.some(o => o !== b && area(o) > area(b) && overlapArea(o, b) > 0.9 * area(b)));
-    if (!boxes.length) throw new Error('no photos found.');
+    if (!boxes.length) {
+        throw new AppError('IMG-03', 'no photos found.', { image, borderColor: bg, patches: patches.length });
+    }
 
     // Express everything relative to the area covered by photos
     const L = Math.min(...boxes.map(b => b.left)), T = Math.min(...boxes.map(b => b.top));
@@ -45,18 +53,20 @@ export async function detectCells(file) {
         bottom: (b.bottom - T) / (B - T) * 100,
     }));
 
-    return { cells, lineWidth: typicalGap(cells), ratio: (R - L) / (B - T) };
+    return { cells, lineWidth: typicalGap(cells), ratio: (R - L) / (B - T), image, borderColor: bg, patches: patches.length };
 }
 
 // The line colour: all four corners must agree on it
-function borderColor(data, w, h) {
+function borderColor(data, w, h, image) {
     const at = (x, y) => {
         const i = (y * w + x) * 4;
         return [data[i], data[i + 1], data[i + 2]];
     };
     const corners = [at(1, 1), at(w - 2, 1), at(1, h - 2), at(w - 2, h - 2)];
     const same = corners.every(c => c.reduce((s, v, k) => s + Math.abs(v - corners[0][k]), 0) < COLOR_TOLERANCE);
-    if (!same) throw new Error('it needs a solid-colour outer border (its corners differ).');
+    if (!same) {
+        throw new AppError('IMG-02', 'it needs a solid-colour outer border (its corners differ).', { image, corners });
+    }
     return corners[0];
 }
 

@@ -2,6 +2,7 @@
 
 import { applyFrameAdjustment, releaseImage, renderFrames, selectFrame } from './comp.js';
 import { showMessage } from './dom.js';
+import { reportError } from './errors.js';
 import { GRID_PATTERNS } from './patterns.js';
 import { selectCount, selectPattern } from './picker.js';
 import { ACCEPTED_TYPES, defaultAdjustment, state } from './state.js';
@@ -37,8 +38,12 @@ export function onFileChange() {
             document.getElementById('save').disabled = false;
         })
         .catch(err => {
-            console.error('Failed to load images:', err);
-            showMessage('photo-message', 'Some photos could not be loaded.');
+            reportError('photo-message', {
+                code: 'PHO-01',
+                message: 'Some photos could not be loaded.',
+                error: err,
+                details: { files: files.map(describeFile) },
+            });
         });
 }
 
@@ -54,6 +59,10 @@ function getEmptySlots() {
 // Release them with releaseImage() once a photo is no longer used.
 function loadImages(files) {
     return Promise.resolve(files.map(file => URL.createObjectURL(file)));
+}
+
+export function describeFile(file) {
+    return { name: file.name, type: file.type, size: file.size };
 }
 
 export function replaceFrame(i) {
@@ -76,7 +85,12 @@ export function replaceFrame(i) {
                 applyFrameAdjustment(i);
                 selectFrame(i);
             })
-            .catch(err => console.error('Failed to replace image:', err));
+            .catch(err => reportError('photo-message', {
+                code: 'PHO-02',
+                message: 'The photo could not be replaced.',
+                error: err,
+                details: { cell: i + 1, file: describeFile(file) },
+            }));
     });
     input.click();
 }
