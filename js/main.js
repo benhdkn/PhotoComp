@@ -8,6 +8,7 @@ import { selectCount } from './picker.js';
 import { bindSettings } from './settings.js';
 import { updateShadowShapes } from './shadows.js';
 import { RESOLUTIONS, state } from './state.js';
+import { exportTemplate, importTemplate } from './template.js';
 
 function init() {
     const countPicker = document.getElementById('count-picker');
@@ -38,6 +39,8 @@ function init() {
     fileInput.addEventListener('change', onFileChange);
     document.getElementById('file-label').addEventListener('click', () => fileInput.click());
     document.getElementById('save').addEventListener('click', saveToJpg);
+    document.getElementById('template-import').addEventListener('click', importTemplate);
+    document.getElementById('template-export').addEventListener('click', exportTemplate);
     document.addEventListener('click', deselectAll);
     document.addEventListener('keydown', e => {
         if (e.key === 'Escape') deselectAll();

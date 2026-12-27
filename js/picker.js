@@ -20,23 +20,29 @@ function renderPatternPicker(count) {
     const list = document.getElementById('pattern-list');
     list.innerHTML = '';
     state.currentPattern = null;
+    document.getElementById('template-export').disabled = true;
 
     GRID_PATTERNS[count].forEach(pattern => {
-        const thumb = document.createElement('button');
-        thumb.type = 'button';
-        thumb.className = 'pattern-thumb';
-        thumb.setAttribute('aria-pressed', false);
-        thumb.dataset.patternId = pattern.id;
-
-        thumb.appendChild(createPatternSvg(pattern.frames));
-
-        const label = document.createElement('span');
-        label.textContent = pattern.name;
-        thumb.appendChild(label);
-
-        thumb.addEventListener('click', () => selectPattern(count, pattern.id));
-        list.appendChild(thumb);
+        list.appendChild(createPatternThumb(pattern, () => selectPattern(count, pattern.id)));
     });
+}
+
+// Thumbnail button for a layout: a small drawing of its cells, with its name below
+export function createPatternThumb(pattern, onClick) {
+    const thumb = document.createElement('button');
+    thumb.type = 'button';
+    thumb.className = 'pattern-thumb';
+    thumb.setAttribute('aria-pressed', false);
+    thumb.dataset.patternId = pattern.id;
+
+    thumb.appendChild(createPatternSvg(pattern.frames));
+
+    const label = document.createElement('span');
+    label.textContent = pattern.name;
+    thumb.appendChild(label);
+
+    thumb.addEventListener('click', onClick);
+    return thumb;
 }
 
 export function selectPattern(count, patternId) {

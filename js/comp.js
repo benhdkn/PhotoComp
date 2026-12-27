@@ -103,6 +103,7 @@ export function applyPattern(pattern) {
     document.getElementById('composition-wrapper').classList.add('visible');
     document.getElementById('grid-controls').classList.add('visible');
     document.getElementById('export-section').classList.add('visible');
+    document.getElementById('template-export').disabled = false;
 }
 
 export function positionFrame(frame, f) {

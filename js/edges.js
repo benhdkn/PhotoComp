@@ -10,9 +10,18 @@ const EDGE_AXES = [
     { orientation: 'horizontal', pos: 'top',  size: 'height', cross: 'left', crossSize: 'width'  },
 ];
 
-// Groups frame sides lying on the same straight interior line into one draggable edge
+const SNAP_DISTANCE = 0.75; // % of the comp: a dragged edge snaps onto nearby parallel lines
+
+const near = (a, b) => Math.abs(a - b) < 0.05;
+
+// A start side and an end side facing each other across the line, over some length
+const facing = (a, b) => a.isStart !== b.isStart && Math.min(a.to, b.to) - Math.max(a.from, b.from) > 0.05;
+
+// Splits each straight interior line into the smallest pieces that can move on their own:
+// a cell's side plus the sides of the cells facing it across the line (and, when one of
+// those sticks out further, the sides facing that one, and so on). In a plain grid each
+// piece is just the side shared by two neighbouring cells.
 function findEdges(frames) {
-    const near = (a, b) => Math.abs(a - b) < 0.05;
     const edges = [];
 
     EDGE_AXES.forEach(axis => {
@@ -30,18 +39,26 @@ function findEdges(frames) {
                 if (near(f[axis.pos] + f[axis.size], coord)) sides.push({ i, isStart: false, from, to });
                 if (near(f[axis.pos], coord)) sides.push({ i, isStart: true, from, to });
             });
-            sides.sort((a, b) => a.from - b.from);
-
-            // Sides that touch or overlap along the line form one continuous edge
-            let edge = null;
-            sides.forEach(s => {
-                if (edge && s.from <= edge.to + 0.05) {
-                    edge.sides.push(s);
-                    edge.to = Math.max(edge.to, s.to);
-                } else {
-                    edge = { axis, coord, from: s.from, to: s.to, sides: [s] };
-                    edges.push(edge);
+            const grouped = new Set();
+            sides.forEach(first => {
+                if (grouped.has(first)) return;
+                const group = [first];
+                grouped.add(first);
+                for (let g = 0; g < group.length; g++) {
+                    sides.forEach(s => {
+                        if (!grouped.has(s) && facing(group[g], s)) {
+                            grouped.add(s);
+                            group.push(s);
+                        }
+                    });
                 }
+                edges.push({
+                    axis,
+                    coord,
+                    from: Math.min(...group.map(s => s.from)),
+                    to: Math.max(...group.map(s => s.to)),
+                    sides: group,
+                });
             });
         });
     });
@@ -52,6 +69,7 @@ function findEdges(frames) {
 export function renderEdgeHandles() {
     const composition = document.getElementById('composition');
     composition.querySelectorAll('.edge-handle').forEach(h => h.remove());
+    highlightCells(null);
 
     findEdges(state.currentPattern.frames).forEach(edge => {
         const handle = document.createElement('div');
@@ -59,9 +77,22 @@ export function renderEdgeHandles() {
         handle.style[edge.axis.pos] = `${edge.coord}%`;
         handle.style[edge.axis.cross] = `${edge.from}%`;
         handle.style[edge.axis.crossSize] = `${edge.to - edge.from}%`;
+        // Show which cells will move before dragging: pieces of a line can be linked
+        handle.addEventListener('pointerenter', () => highlightCells(edge));
+        handle.addEventListener('pointerleave', () => {
+            if (!handle.classList.contains('active')) highlightCells(null);
+        });
         handle.addEventListener('pointerdown', e => startEdgeDrag(e, edge, handle));
         handle.addEventListener('click', e => e.stopPropagation());
         composition.appendChild(handle);
+    });
+}
+
+// Marks the cells an edge resizes (or none)
+function highlightCells(edge) {
+    const moving = new Set(edge ? edge.sides.map(s => s.i) : []);
+    document.querySelectorAll('#composition .frame').forEach((frame, i) => {
+        frame.classList.toggle('edge-linked', moving.has(i));
     });
 }
 
@@ -80,12 +111,22 @@ function startEdgeDrag(e, edge, handle) {
         else min = Math.max(min, f[pos] + MIN_CELL_SIZE);
     });
 
+    // Other parallel lines, so pieces of a line split apart can be lined up again exactly
+    const moving = new Set(edge.sides.map(s => s.i));
+    const snapTargets = frames
+        .filter((f, i) => !moving.has(i))
+        .flatMap(f => [f[pos], f[pos] + f[size]])
+        .filter(c => c > 0.1 && c < 99.9);
+
     const rect = document.getElementById('composition').getBoundingClientRect();
 
     const onMove = ev => {
-        const pct = edge.axis.orientation === 'vertical'
+        let pct = edge.axis.orientation === 'vertical'
             ? (ev.clientX - rect.left) / rect.width * 100
             : (ev.clientY - rect.top) / rect.height * 100;
+        const snap = snapTargets.reduce((best, c) =>
+            Math.abs(c - pct) < Math.abs(best - pct) ? c : best, Infinity);
+        if (Math.abs(snap - pct) < SNAP_DISTANCE) pct = snap;
         const coord = Math.round(Math.min(max, Math.max(min, pct)) * 100) / 100;
 
         edge.sides.forEach(s => {

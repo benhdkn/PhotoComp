@@ -181,6 +181,17 @@ h1 {
 
 .frame.dragging { opacity: 0.4; }
 
+/* Cells resized by the edge under the pointer */
+.frame.edge-linked::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--corner-radius, 0);
+    background: rgba(48, 209, 88, 0.25);
+    pointer-events: none;
+    z-index: 2;
+}
+
 /* Draggable lines between cells */
 .edge-handle {
     position: absolute;
@@ -436,6 +447,8 @@ h1 {
 #pattern-section { display: none; }
 
 #photo-section { margin-bottom: 24px; }
+#template-section { margin-bottom: 24px; }
+#template-list:not(:empty) { margin-top: 12px; }
 #grid-controls { margin-bottom: 24px; }
 
 #pattern-section.visible,
@@ -516,7 +529,8 @@ h1 {
 
 #save { padding: 8px 16px; font-size: 14px; }
 
-#save:disabled {
+#save:disabled,
+.setting-btn:disabled {
     opacity: 0.4;
     cursor: not-allowed;
 }
